@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TalentLens · AI Resume Screening</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg>
+      </div>
+      <div>
+        <h1>TalentLens</h1>
+        <p>AI resume screening · BGE embeddings + NER</p>
+      </div>
+    </div>
+    <div class="status" id="modelStatus">
+      <span class="dot"></span><span class="label">Checking models…</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h2>Find the best-fit candidates <span class="grad">in seconds</span></h2>
+      <p>Upload a job description and a stack of resumes. Each resume is split into sections, embedded,
+        and semantically matched against the JD's requirements, then ranked with evidence.</p>
+    </section>
+
+    <section class="grid-inputs">
+      <!-- JD -->
+      <div class="card">
+        <div class="card-head">
+          <div class="step">1</div>
+          <div>
+            <h3>Job Description</h3>
+            <p class="muted">Upload a file or paste the text</p>
+          </div>
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="file">File</button>
+            <button class="tab" data-tab="text">Paste</button>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="jdFilePanel">
+          <label class="dropzone" id="jdDrop">
+            <input type="file" id="jdInput" accept=".pdf,.docx,.txt" hidden />
+            <div class="dz-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+            </div>
+            <div class="dz-text"><strong>Drop JD here</strong> or <u>browse</u><br /><span class="muted">PDF · DOCX · TXT</span></div>
+          </label>
+          <div id="jdChosen" class="file-pill hidden"></div>
+        </div>
+
+        <div class="tab-panel hidden" id="jdTextPanel">
+          <textarea id="jdText" placeholder="Paste the job description here…&#10;&#10;Title: Senior Data Engineer&#10;Responsibilities: …&#10;Required skills: …"></textarea>
+        </div>
+
+        <div class="samples" id="jdSamples"><span class="muted small">Samples:</span></div>
+      </div>
+
+      <!-- Resumes -->
+      <div class="card">
+        <div class="card-head">
+          <div class="step">2</div>
+          <div>
+            <h3>Resumes</h3>
+            <p class="muted">Select multiple files</p>
+          </div>
+          <button class="btn ghost sm" id="loadSampleResumes">Load samples</button>
+        </div>
+
+        <label class="dropzone" id="resDrop">
+          <input type="file" id="resInput" accept=".pdf,.docx,.txt" multiple hidden />
+          <div class="dz-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div class="dz-text"><strong>Drop resumes here</strong> or <u>browse</u><br /><span class="muted">PDF · DOCX · TXT — multiple allowed</span></div>
+        </label>
+
+        <div class="file-list-head hidden" id="resHead">
+          <span><b id="resCount">0</b> resumes selected</span>
+          <button class="link" id="clearRes">Clear all</button>
+        </div>
+        <ul class="file-list" id="resList"></ul>
+      </div>
+    </section>
+
+    <section class="card controls">
+      <div class="control">
+        <label for="topK">Shortlist size <b id="topKVal">5</b></label>
+        <input type="range" id="topK" min="1" max="20" value="5" />
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="useNer" checked />
+        <span class="slider"></span>
+        <span>NER extraction <span class="muted small">(name, designation)</span></span>
+      </label>
+      <button class="btn primary lg" id="rankBtn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>
+        Rank candidates
+      </button>
+    </section>
+
+    <!-- Loading -->
+    <section class="card loading hidden" id="loading">
+      <div class="spinner"></div>
+      <div>
+        <h3 id="loadTitle">Analyzing resumes…</h3>
+        <ol class="pipeline" id="pipelineSteps">
+          <li>Reading files</li>
+          <li>Preprocessing &amp; section splitting</li>
+          <li>Embedding with BGE</li>
+          <li>Semantic matching</li>
+          <li>Scoring &amp; ranking</li>
+          <li>Extracting candidate details</li>
+        </ol>
+      </div>
+    </section>
+
+    <div class="toast hidden" id="toast"></div>
+
+    <!-- Results -->
+    <section id="results" class="hidden">
+      <div class="results-head">
+        <div>
+          <h2>Ranking results</h2>
+          <p class="muted" id="jdSummary"></p>
+        </div>
+        <div class="actions">
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search" placeholder="Filter candidates…" />
+          </div>
+          <button class="btn ghost" id="exportCsv">Export CSV</button>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+      <div class="podium" id="podium"></div>
+
+      <div class="card table-card">
+        <table class="rank-table">
+          <thead>
+            <tr>
+              <th>#</th><th>Candidate</th><th>Fit score</th><th>Skills</th><th>Resp.</th><th>Exp.</th><th>Pref.</th><th>Years</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="rankBody"></tbody>
+        </table>
+      </div>
+
+      <details class="card jd-card">
+        <summary>How the JD was parsed</summary>
+        <div id="jdSections" class="jd-sections"></div>
+      </details>
+    </section>
+  </main>
+
+  <!-- Candidate drawer -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <button class="drawer-close" id="drawerClose" aria-label="Close">&times;</button>
+    <div id="drawerBody"></div>
+  </aside>
+
+  <footer class="foot">Built with FastAPI · Sentence-Transformers · Transformers NER</footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
